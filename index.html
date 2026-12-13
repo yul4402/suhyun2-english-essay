@@ -80,6 +80,12 @@
     margin: 0;
     letter-spacing: -0.2px;
   }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
   .badge-count {
     font-family: "JetBrains Mono", monospace;
     font-size: 13px;
@@ -89,6 +95,23 @@
     background: var(--accent-soft);
     color: var(--accent);
     white-space: nowrap;
+  }
+  .reset-all-btn {
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink-muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .reset-all-btn.confirming {
+    border-color: var(--bad);
+    background: var(--bad-soft);
+    color: var(--bad);
   }
   .sub {
     font-size: 12.5px;
@@ -464,7 +487,10 @@
   <div class="header">
     <div class="header-top">
       <h1 class="title">✏️ 영어 서술형 암기장</h1>
-      <span class="badge-count" id="progressText">0 / 17 완료</span>
+      <div class="header-actions">
+        <span class="badge-count" id="progressText">0 / 19 완료</span>
+        <button class="reset-all-btn" id="resetAllBtn" type="button" onclick="handleResetAll()">전체 초기화</button>
+      </div>
     </div>
     <p class="sub">학교 서·논술형 예상문제 1~15번 전체(질문·조건·모범답안) + 추석 필기</p>
     <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
@@ -810,6 +836,67 @@ function toggleBlankReveal(id) {
   render();
 }
 
+function resetBlanks(id) {
+  const item = ITEMS.find(x => x.id === id);
+  if (item) {
+    item.blanks.forEach((_, idx) => {
+      const key = `${id}_${idx}`;
+      delete blankDrafts[key];
+      delete blankResults[key];
+    });
+  }
+  delete blankRevealed[id];
+  render();
+}
+
+function resetTest(id) {
+  delete testDrafts[id];
+  delete testResults[id];
+  render();
+}
+
+let resetConfirmTimer = null;
+let isResetConfirming = false;
+
+function handleResetAll() {
+  const btn = document.getElementById("resetAllBtn");
+  if (!isResetConfirming) {
+    isResetConfirming = true;
+    if (btn) {
+      btn.textContent = "한번 더 누르면 초기화";
+      btn.classList.add("confirming");
+    }
+    clearTimeout(resetConfirmTimer);
+    resetConfirmTimer = setTimeout(() => {
+      isResetConfirming = false;
+      if (btn) {
+        btn.textContent = "전체 초기화";
+        btn.classList.remove("confirming");
+      }
+    }, 3500);
+    return;
+  }
+
+  clearTimeout(resetConfirmTimer);
+  isResetConfirming = false;
+  ITEMS.forEach(it => {
+    localStorage.removeItem(keyFor(it.id));
+    delete testDrafts[it.id];
+    delete testResults[it.id];
+    delete blankRevealed[it.id];
+    it.blanks.forEach((_, idx) => {
+      const key = `${it.id}_${idx}`;
+      delete blankDrafts[key];
+      delete blankResults[key];
+    });
+  });
+  if (btn) {
+    btn.textContent = "전체 초기화";
+    btn.classList.remove("confirming");
+  }
+  render();
+}
+
 function renderHintAnswer(item) {
   return item.answer.split(/\s+/).map(w => {
     const m = w.match(/^([^a-zA-Z0-9]*)([a-zA-Z0-9])(.*)$/);
@@ -907,6 +994,7 @@ function render() {
         <div class="test-row">
           ${rev ? "" : `<button class="check-btn" onclick="checkBlanks('${it.id}')">맞는지 확인</button>`}
           <button class="small-btn" onclick="toggleBlankReveal('${it.id}')">${rev ? "다시 가리고 쓰기" : "정답 보기"}</button>
+          <button class="small-btn" onclick="resetBlanks('${it.id}')">초기화</button>
         </div>
         ${allSolved && !rev ? `<div class="result-box result-ok">빈칸 다 맞았어요! 👏</div>` : ""}
       `;
@@ -922,6 +1010,7 @@ function render() {
           <div class="test-row" style="align-items:center;">
             <button class="check-btn" onclick="checkTest('${it.id}')">맞는지 확인</button>
             <button class="small-btn" onclick="document.getElementById('peek_${it.id}').hidden = !document.getElementById('peek_${it.id}').hidden">정답 가리기/보기</button>
+            <button class="small-btn" onclick="resetTest('${it.id}')">초기화</button>
             <span id="wc_${it.id}" style="margin-left:auto;font-size:12px;color:var(--ink-muted);">${wc}단어</span>
           </div>
           <div id="peek_${it.id}" class="prompt-box" hidden>${escapeHtml(it.answer)}</div>
